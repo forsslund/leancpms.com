@@ -676,6 +676,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#driver-accounts-architecture-31-65-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Driver accounts (architecture §3.1, §6.5, §11)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-driver-api-apidriverv1-architecture-31" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -812,6 +823,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#driver-accounts-architecture-31-65-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Driver accounts (architecture §3.1, §6.5, §11)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-driver-api-apidriverv1-architecture-31" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -905,6 +927,18 @@ minute on a phone.</p>
 <tr>
 <td><code>/s/&lt;token&gt;/receipt</code></td>
 <td>the receipt (seller = the organization). Also e-mailed.</td>
+</tr>
+<tr>
+<td><code>/login/</code>, <code>/login/code/</code>, <code>/logout/</code></td>
+<td>only on a host in an organization's <code>driver_hosts</code>: log in with a one-time code by e-mail, log out ("Driver accounts" below).</td>
+</tr>
+<tr>
+<td><code>/login/receipt/&lt;token&gt;</code></td>
+<td>the "remember me" link of a receipt mail: logs her in on that host, once.</td>
+</tr>
+<tr>
+<td><code>/me/</code>, <code>/me/receipts/</code></td>
+<td>her charges and her receipts at this organization, logged in.</td>
 </tr>
 </tbody>
 </table>
@@ -1031,6 +1065,104 @@ driver pressed Cancel). Every non-<code>ended</code> end releases any reservatio
 payment that arrives after the drop-in gave up is recorded and released.</p>
 <p>A second driver cannot pay for an outlet that is starting or charging; a
 driver on the payment page holds the outlet for three minutes.</p>
+<h2 id="driver-accounts-architecture-31-65-11">Driver accounts (architecture §3.1, §6.5, §11)<a class="headerlink" href="#driver-accounts-architecture-31-65-11" title="Permanent link">&para;</a></h2>
+<p>A first, narrow build. No account is ever needed to charge; a driver who
+wants one logs in on the organization's own host and sees her charges and
+receipts there. Logging in is django-allauth's code login, the mechanism
+the portal uses, on the same user table.</p>
+<p><strong>Person and customer.</strong> The <em>person</em> is a Django user, one per e-mail
+address on the instance, holding only what logs her in. The <em>customer</em>
+(<code>cpms/customers/</code>) is that person at one organization: a row per
+organization with an optional name and reference. One person at two
+organizations is two customers, and neither sees the other's. The customer
+is created the first time she proves her address at that organization, by
+a code or by a receipt link, and that is journaled (<code>driver_register</code>,
+with the customer's id, never the person's or the address).</p>
+<p><strong>Logging in.</strong> <code>/login/</code> on a driver host takes any address and e-mails
+a code, in the organization's name and the page's language, from
+<code>DEFAULT_FROM_EMAIL</code> with the organization's name and its address as
+Reply-To. An address the instance has not seen becomes a person when the
+code is asked for, as allauth's own sign-up creates the user before the
+address is confirmed; one that never enters a code is deleted after a day
+(the worker's <code>forget_unproved_persons</code>). The answer is the same whether
+the address is known, new or switched off. allauth limits code requests
+per address (3 a minute) and per client (20 a minute) and wrong codes (3).</p>
+<p><strong>A login counts at one organization.</strong> The session records the
+organization of the host it was made on, and a request on any other host,
+or in the portal, is not logged in: <code>cpms/identity.py</code> checks it on every
+request, whatever cookie comes with it. Session cookies are host-only as
+well. A portal member may be a driver with the same user; a driver login
+opens nothing in the portal, which sends a code only to a member.</p>
+<p><strong>It lasts</strong> <code>DRIVER_LOGIN_AGE_S</code>, 12 months since it was last used
+(architecture §3.1): the session's expiry is counted again from the first
+request of each day. <code>/logout/</code> ends it on that browser. Listing and
+revoking logins per device is not built.</p>
+<p><strong>Remember me.</strong> On the outlet page of the organization's own host, a
+driver who is not logged in may tick "remember me". The receipt mail then
+carries a link, <code>/login/receipt/&lt;token&gt;</code> on that host, which logs her in
+and makes her a customer without a code: the mail reached the address.</p>
+<ul>
+<li>The link works <strong>once</strong> and for <code>DRIVER_RECEIPT_LOGIN_AGE_S</code>, <strong>24
+  hours</strong> (proposed; receipts are forwarded, to an employer for one).
+  Only its SHA-256 is stored (<code>ReceiptLogin</code>). A receipt mail sent again
+  carries a new link and the old one stops working.</li>
+<li>Opening the link logs nobody in: it shows a page that names the address
+  with one button, and pressing the button spends the link. Mail scanners
+  and link previews open links, and would otherwise use it up.</li>
+<li>A link that is used, too old, or not this organization's leads to
+  <code>/login/</code> with a line saying so, and she asks for a code.</li>
+<li>The mail asks her to remove the link if she forwards the receipt.</li>
+</ul>
+<p><strong>My pages.</strong> <code>/me/</code> lists her charges at this organization, newest
+first: where and when, and energy and the amount <strong>incl. VAT</strong> once there
+is a receipt; <code>/me/receipts/</code> lists her receipts. Each links to the
+charge's own page (<code>/s/&lt;token&gt;</code>) or receipt. Her charges are those started
+while logged in, from the moment the box is asked to start, and the
+<em>ended</em> drop-in charges at this organization whose receipt address is
+hers. A running charge that only carries her address stays out of the list
+until it has ended: its page has the Stop button, and belongs to whoever
+started it. The newest 100 are shown; there is no paging yet.</p>
+<p><strong>Starting while logged in.</strong> The outlet page shows her address instead
+of asking for one, the receipt goes there, and the charge is linked to her
+customer (<code>DropIn.customer</code>). The price is the drop-in plan's: pricing
+through the customer comes with agreements and subscriptions. On another
+organization's outlet she is a drop-in driver like anyone.</p>
+<p><strong>How allauth is fitted in</strong> (<code>cpms/identity.py</code>; allauth is used as it
+ships, nothing in it is patched):</p>
+<ul>
+<li><code>AccountAdapter</code>, allauth's hook for this: <code>send_mail</code>, <code>get_from_email</code>
+  and <code>format_email_subject</code> (the organization's code mail),
+  <code>get_login_redirect_url</code> and <code>get_logout_redirect_url</code> (to <code>/me/</code> and
+  <code>/</code>), <code>get_client_ip</code> (the client's address behind the local proxy, so
+  allauth's limit per client is per client), <code>is_open_for_signup</code> (false:
+  allauth's own sign-up pages are never used).</li>
+<li><code>LoginCodeForm</code> (<code>ACCOUNT_FORMS["request_login_code"]</code>): who gets a
+  code. The portal: members only. A driver host: anyone.</li>
+<li><code>Audience</code> (middleware) and a receiver on Django's <code>user_logged_in</code>:
+  bind a login to where it was made, and make it slide.</li>
+<li><strong>A URLconf of its own for driver hosts</strong> (<code>host_urls.py</code>). allauth
+  finds its pages by fixed URL names (<code>account_login</code>, …), and one name
+  is one address in a Django URLconf. Django lets a request carry its own
+  URLconf (<code>request.urlconf</code>); on a driver host the names lead to
+  <code>/login/…</code> with the organization's templates, elsewhere to the portal's
+  <code>/portal/login/…</code>. django-hosts and django-tenants are built on the
+  same feature. Not thought through: a page that is rendered on a driver
+  host and links to a portal page by name would fail (none does, and the
+  portal and admin are not served there); and anything that builds a URL
+  outside a request (the worker's mails) uses the instance's URLconf, so
+  it must not name the login pages (the receipt link is under <code>driver:</code>,
+  which both have).</li>
+</ul>
+<p><strong>Not built</strong> (hooks left): the driver API's login and driver token (the
+served pages use the session cookie); passwords, Google or another
+provider, passkeys (allauth carries them; they are settings and
+templates); RFID tags, agreements and subscriptions, and so the <code>account</code>
+plan; changing the e-mail address; a name or reference set by the driver
+or the organization (the fields exist, nothing writes them); the register
+actions by which an organization adds a customer; communication
+preferences; listing and revoking logins per device; and the erasure job
+(<code>Customer.user</code> is nullable for it; it must also end that customer's
+logins).</p>
 <h2 id="the-driver-api-apidriverv1-architecture-31">The driver API (<code>/api/driver/v1/</code>, architecture §3.1)<a class="headerlink" href="#the-driver-api-apidriverv1-architecture-31" title="Permanent link">&para;</a></h2>
 <p>The contract for an organization's own driver front end (<code>api.py</code>): a
 django-ninja API of its own, with its own OpenAPI document
@@ -1118,9 +1250,10 @@ each and compares the journal and the ledger.</p>
 <li><strong>Rate limit.</strong> Start is limited per client address (an IPv6 /64),
   <code>START_LIMIT</code> (10 per 10 minutes), in front of the action, shared with
   the served page (<code>cpms.core.limits</code>: per process, enough to blunt abuse).</li>
-<li><strong>Not yet:</strong> the driver token, login and the account endpoints come with
-  driver accounts (PRD §7, slice 5a); the subscription endpoints with the
-  subscriber step.</li>
+<li><strong>Not yet:</strong> the driver token and the login and account endpoints
+  (PRD §7, slice 5a): the served account pages are built ("Driver
+  accounts" above), the API's are not. The subscription endpoints come with
+  the subscriber step.</li>
 </ul>
 <h2 id="theme">Theme<a class="headerlink" href="#theme" title="Permanent link">&para;</a></h2>
 <p>No project or customer branding is built in (architecture §14). The
@@ -1160,8 +1293,9 @@ page uses the host the driver came in on, so an organization's own domain
 </ul>
 <h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
 <p>Spot-priced drop-in (needs the current spot price on the page), an EVSE id
-on the page and receipt (architecture §14, comes with the OCPI slice), driver
-accounts and the driver token (slice 5a), per-organization sender domains for
+on the page and receipt (architecture §14, comes with the OCPI slice), the
+driver token and the account endpoints of the driver API (slice 5a; the
+served account pages are built, above), per-organization sender domains for
 mail (today: <code>DEFAULT_FROM_EMAIL</code> with the organization's name, and its
 e-mail as Reply-To).</p>
 

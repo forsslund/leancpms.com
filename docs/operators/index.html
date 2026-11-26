@@ -1068,7 +1068,11 @@ once, when it is made, and can never be shown again.</p>
   key issued from them, including <code>read</code> keys issued from them.</li>
 <li><strong>A switched-off account's keys stop working.</strong> A person whose last
   membership is removed is switched off: they can no longer log in, their
-  portal login ends, and any personal key of theirs still left is refused.</li>
+  portal login ends, and any personal key of theirs still left is refused.
+  The exception is a person who is also some organization's customer (a
+  driver with an account): that account stays on. The portal then sends
+  them no login code and shows them nothing, and their personal keys were
+  revoked with the memberships.</li>
 <li><strong>Revoking one key revokes only that key.</strong> <code>cpms keys revoke</code> and
   <code>cpms logout</code> do not cascade: machine keys issued with the revoked key
   keep working. They still die with their maker's membership, as above.</li>
@@ -1203,6 +1207,14 @@ to know who handles them.</p>
   a link to their own session (<code>/s/&lt;token&gt;</code>). The token is the only key to
   that one charge. Drivers hold these; nobody at the organization needs
   them.</li>
+<li><strong>Driver logins.</strong> On an organization's own driver host
+  (<code>driver_hosts</code>) a driver may log in with a one-time code by e-mail and
+  see her own charges and receipts there (<a href="../driver/"><code>cpms/driver/README.md</code></a>, "Driver
+  accounts"). Anyone may: the first login makes her that organization's
+  customer. It is the same login mechanism as the portal's and the same
+  user table, one user per e-mail address, but a driver login opens
+  nothing in the portal, and the portal still sends a code only to a
+  member. A login made at one organization does not count at another.</li>
 <li><strong>Instance secrets.</strong> The balancer's own operator key, the key between
   LeanCPMS and its gateway, the payment provider's keys: these live on the
   server and are the operator's (<code>deploy/README.md</code>).</li>
@@ -1216,7 +1228,7 @@ address; it stores the key's prefix. That is what answers "who did this,
 and when" afterwards.</p>
 <hr />
 <p><em>In the code:</em> people and roles <code>cpms/portal/models.py</code>,
-<code>cpms/portal/access.py</code>; the admin <code>cpms/portal/admin_site.py</code>; member
+<code>cpms/portal/access.py</code>; the login for members and drivers <code>cpms/identity.py</code>; the admin <code>cpms/portal/admin_site.py</code>; member
 actions <code>cpms/actions/members.py</code>; key actions <code>cpms/actions/keys.py</code> and
 <code>cpms/core/keys.py</code>; <code>cpms login</code> <code>cpms/actions/login.py</code>,
 <code>cpms/api/login.py</code>, <code>cpms/portal/cli.py</code>, <code>cpms/cli/login.py</code>; scopes on
