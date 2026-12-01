@@ -933,15 +933,32 @@ minute on a phone.</p>
 <td>only on a host in an organization's <code>driver_hosts</code>: log in with a one-time code by e-mail, log out ("Driver accounts" below).</td>
 </tr>
 <tr>
-<td><code>/login/receipt/&lt;token&gt;</code></td>
-<td>the "remember me" link of a receipt mail: logs her in on that host, once.</td>
+<td><code>/login/link/&lt;token&gt;</code></td>
+<td>the account link of a mail about a charge (the mail sent when it starts, or its receipt): makes the receipt address an account on that host and the charge hers, once.</td>
+</tr>
+<tr>
+<td><code>/s/&lt;token&gt;/account</code></td>
+<td>POST, from the live page of a charge started without the "create account" box: mail the account link now.</td>
 </tr>
 <tr>
 <td><code>/me/</code>, <code>/me/receipts/</code></td>
 <td>her charges and her receipts at this organization, logged in.</td>
 </tr>
+<tr>
+<td><code>/me/subscription/</code></td>
+<td>the organization's subscription plan and <em>Sign up</em>, or her subscription: state, next invoice, the charges not yet invoiced, her invoices, and a link to the payment provider's own pages (<code>cpms/subscriptions/README.md</code>).</td>
+</tr>
 </tbody>
 </table>
+<p>A logged-in driver whose subscription is in effect and applies at the
+outlet's site gets another <code>/c/&lt;public_id&gt;</code>: her plan's price, nothing
+reserved, one button, and no provider page. Her drop-in row begins at
+<code>authorized</code> with <code>subscription</code> set and no payment; the worker starts it
+like any other, and when it has ended its session goes on her next invoice
+instead of being captured (<code>cpms/subscriptions/README.md</code>). Everybody else,
+and she herself when her subscription has ended, does not apply at the
+site, or has an invoice unpaid for longer than the plan's <code>unpaid_days</code>,
+gets the flow below unchanged.</p>
 <p><code>&lt;token&gt;</code> is a capability: 24 random bytes, the only key to that one
 charge. A reloaded page, a locked phone or a second device finds the
 charge again with the link, and the receipt mail links back to it. The
@@ -1076,10 +1093,11 @@ address on the instance, holding only what logs her in. The <em>customer</em>
 organization with an optional name and reference. One person at two
 organizations is two customers, and neither sees the other's. The customer
 is created the first time she proves her address at that organization, by
-a code or by a receipt link, and that is journaled (<code>driver_register</code>,
+a code or by an account link, and that is journaled (<code>driver_register</code>,
 with the customer's id, never the person's or the address).</p>
-<p><strong>Logging in.</strong> <code>/login/</code> on a driver host takes any address and e-mails
-a code, in the organization's name and the page's language, from
+<p><strong>Logging in.</strong> <code>/login/</code> on a driver host ("log in or create an
+account": the page says that an address with no account gets one) takes
+any address and e-mails a code, in the organization's name and the page's language, from
 <code>DEFAULT_FROM_EMAIL</code> with the organization's name and its address as
 Reply-To. An address the instance has not seen becomes a person when the
 code is asked for, as allauth's own sign-up creates the user before the
@@ -1097,31 +1115,77 @@ opens nothing in the portal, which sends a code only to a member.</p>
 (architecture §3.1): the session's expiry is counted again from the first
 request of each day. <code>/logout/</code> ends it on that browser. Listing and
 revoking logins per device is not built.</p>
-<p><strong>Remember me.</strong> On the outlet page of the organization's own host, a
-driver who is not logged in may tick "remember me". The receipt mail then
-carries a link, <code>/login/receipt/&lt;token&gt;</code> on that host, which logs her in
-and makes her a customer without a code: the mail reached the address.</p>
+<p><strong>Create account.</strong> On the outlet page of the organization's own host, a
+driver who is not logged in sees the box "create account", ticked. Left
+ticked, one mail goes to the receipt address as soon as the charge is on
+its way (the box has been asked to start): it says that she has started a
+charge and has one button, and nothing about energy or money, so that it
+is not taken for a receipt. The button is a link, <code>/login/link/&lt;token&gt;</code> on
+that host, which makes the address an account without a code: the mail
+reached the address. Unticked, the drop-in is what it always was, with no
+account and no extra mail.</p>
 <ul>
-<li>The link works <strong>once</strong> and for <code>DRIVER_RECEIPT_LOGIN_AGE_S</code>, <strong>24
-  hours</strong> (proposed; receipts are forwarded, to an employer for one).
-  Only its SHA-256 is stored (<code>ReceiptLogin</code>). A receipt mail sent again
-  carries a new link and the old one stops working.</li>
+<li>Using the link creates her customer, logs her in and <strong>makes that charge
+  hers</strong>, as if she had started it logged in. She lands on the charge's
+  own page while it runs, otherwise on her pages.</li>
+<li>A link works <strong>once</strong> and for <code>DRIVER_RECEIPT_LOGIN_AGE_S</code>, <strong>24
+  hours</strong> (mails are forwarded, receipts to an employer for one). Only its
+  SHA-256 is stored (<code>AccountLink</code>).</li>
 <li>Opening the link logs nobody in: it shows a page that names the address
   with one button, and pressing the button spends the link. Mail scanners
   and link previews open links, and would otherwise use it up.</li>
 <li>A link that is used, too old, or not this organization's leads to
   <code>/login/</code> with a line saying so, and she asks for a code.</li>
-<li>The mail asks her to remove the link if she forwards the receipt.</li>
+<li><strong>The receipt mail</strong> carries no link once the charge is somebody's. If
+  the account was asked for and the first link was never used, the receipt
+  carries a fresh one, good for 24 hours from the receipt; the first one
+  keeps working for its own 24 hours. Using either spends every link of
+  that charge, so a receipt forwarded later opens nothing. The receipt
+  asks her to remove the link if she forwards it.</li>
+<li>To an address that is a customer already, the mail says "log in to
+  follow your charge" instead of "create your account". Only the mail and
+  the page behind its link say so; no page tells whoever types an address
+  whether it has an account.</li>
+<li><strong>On the charge's own page</strong>, while it is nobody's and nobody is logged
+  in: if the box was ticked, a line says the link was mailed and to which
+  address (a mistyped address is seen while she is still at the car); if
+  it was not, "create account" there mails the link now.</li>
 </ul>
-<p><strong>My pages.</strong> <code>/me/</code> lists her charges at this organization, newest
-first: where and when, and energy and the amount <strong>incl. VAT</strong> once there
-is a receipt; <code>/me/receipts/</code> lists her receipts. Each links to the
-charge's own page (<code>/s/&lt;token&gt;</code>) or receipt. Her charges are those started
-while logged in, from the moment the box is asked to start, and the
-<em>ended</em> drop-in charges at this organization whose receipt address is
-hers. A running charge that only carries her address stays out of the list
-until it has ended: its page has the Stop button, and belongs to whoever
-started it. The newest 100 are shown; there is no paging yet.</p>
+<p><strong>Whose a running charge is.</strong> A charge is a customer's (<code>DropIn.customer</code>)
+when she started it logged in; when the account link of its own mail was
+used; or when it was started in this browser before she logged in and its
+receipt address is the address she then proved by code, at the same
+organization (<code>accounts.attach</code>, journaled as <code>driver_attach</code>). "This
+browser" is the signed cookie per outlet that the outlet page already
+keeps to show "my charge" (a day), so nothing more is stored about a
+driver who has no account. A charge that only <em>carries</em> her address is not
+hers while it runs: anyone can type any receipt address, and a running
+charge's page has the Stop button. It becomes hers by address once it has
+ended, when the receipt has gone to that address anyway.</p>
+<p>What remains: the mail at start goes to whatever address was typed. A
+mistyped address that somebody else owns gets a button that makes <em>that
+person</em> an account with this charge in it: she can follow it and stop it,
+and it stays in her list. The notices of a failed or interrupted start
+already mail the charge's own link to the typed address, so the address's
+owner could reach a running charge before; what is new is that every
+ticked start sends a mail, where the notices are rare. The page of the
+charge names the address the link went to.</p>
+<p><strong>My pages.</strong> Every tab starts with her running charges, each with a
+button to its own page: this is the way back to a charge, for a subscriber
+above all, whose start has no payment page to return from and no receipt
+mail. <code>/me/</code> then lists her charges at this organization, newest first:
+where and when, and energy and the amount <strong>incl. VAT</strong> once there is a
+receipt; <code>/me/receipts/</code> lists her receipts. Each links to the charge's
+own page (<code>/s/&lt;token&gt;</code>) or receipt. The newest 100 are shown; there is no
+paging yet.</p>
+<p><strong>The way around.</strong> On the organization's own host the name at the top of
+every page leads to the station list, and the link beside it to "log in"
+or, logged in, to her pages. "Log in" pressed on an outlet or on a charge
+comes back to that page; any other login leads to her running charge if
+she has exactly one, else to her pages. Her pages have "start a new
+charge" (the station list) and "log out", which lands on the station list.
+The outlet page shows "my charge" for the browser that started it and, to
+a logged-in driver, for her own charge there from any device.</p>
 <p><strong>Starting while logged in.</strong> The outlet page shows her address instead
 of asking for one, the receipt goes there, and the charge is linked to her
 customer (<code>DropIn.customer</code>). The price is the drop-in plan's: pricing
@@ -1132,14 +1196,17 @@ ships, nothing in it is patched):</p>
 <ul>
 <li><code>AccountAdapter</code>, allauth's hook for this: <code>send_mail</code>, <code>get_from_email</code>
   and <code>format_email_subject</code> (the organization's code mail),
-  <code>get_login_redirect_url</code> and <code>get_logout_redirect_url</code> (to <code>/me/</code> and
-  <code>/</code>), <code>get_client_ip</code> (the client's address behind the local proxy, so
-  allauth's limit per client is per client), <code>is_open_for_signup</code> (false:
-  allauth's own sign-up pages are never used).</li>
+  <code>get_login_redirect_url</code> and <code>get_logout_redirect_url</code> (to her running
+  charge or <code>/me/</code>, and to <code>/</code>), <code>get_client_ip</code> (the client's address
+  behind the local proxy, so allauth's limit per client is per client),
+  <code>add_message</code> (allauth's "you are logged in as …" is not shown on a
+  driver host), <code>is_open_for_signup</code> (false: allauth's own sign-up pages
+  are never used).</li>
 <li><code>LoginCodeForm</code> (<code>ACCOUNT_FORMS["request_login_code"]</code>): who gets a
   code. The portal: members only. A driver host: anyone.</li>
 <li><code>Audience</code> (middleware) and a receiver on Django's <code>user_logged_in</code>:
-  bind a login to where it was made, and make it slide.</li>
+  bind a login to where it was made, make it slide, and make the charges
+  this browser started hers.</li>
 <li><strong>A URLconf of its own for driver hosts</strong> (<code>host_urls.py</code>). allauth
   finds its pages by fixed URL names (<code>account_login</code>, …), and one name
   is one address in a Django URLconf. Django lets a request carry its own
@@ -1150,7 +1217,7 @@ ships, nothing in it is patched):</p>
   host and links to a portal page by name would fail (none does, and the
   portal and admin are not served there); and anything that builds a URL
   outside a request (the worker's mails) uses the instance's URLconf, so
-  it must not name the login pages (the receipt link is under <code>driver:</code>,
+  it must not name the login pages (the account link is under <code>driver:</code>,
   which both have).</li>
 </ul>
 <p><strong>Not built</strong> (hooks left): the driver API's login and driver token (the
