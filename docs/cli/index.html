@@ -910,7 +910,7 @@ cpms<span class="w"> </span>--help
 </code></pre></div>
 <ul>
 <li><strong>Upgrade:</strong> <code>uv tool upgrade leancpms-cli</code>. To pin a version:
-  <code>uv tool install leancpms-cli==0.1.6</code>.</li>
+  <code>uv tool install leancpms-cli==0.1.7</code>.</li>
 <li><strong>pipx</strong> works too, if Python 3.14 is already installed:
   <code>pipx install leancpms-cli</code>.</li>
 <li>Do not install it where the LeanCPMS server is installed: the server
@@ -931,6 +931,7 @@ them <code>write</code>. <code>cpms login</code> waits for that and then saves a
 key</strong>, yours and that organization's, in <code>~/.config/cpms/config.toml</code>,
 readable only by you.</p>
 <div class="highlight"><pre><span></span><code>cpms<span class="w"> </span>whoami<span class="w">      </span><span class="c1"># which key is in use, whose, for which organization</span>
+cpms<span class="w"> </span>--version<span class="w">   </span><span class="c1"># which cpms this is</span>
 cpms<span class="w"> </span><span class="nb">logout</span><span class="w">      </span><span class="c1"># revokes the key on the server and forgets it</span>
 </code></pre></div>
 <p>The key stops working when you are removed as a member, and so does
@@ -1094,7 +1095,7 @@ environment; unset it.</p>
 <h2 id="releasing-maintainers">Releasing (maintainers)<a class="headerlink" href="#releasing-maintainers" title="Permanent link">&para;</a></h2>
 <p>Raise <code>version</code> in both <code>cli/pyproject.toml</code> and the root <code>pyproject.toml</code>
 (a test keeps them equal), then tag and push:</p>
-<div class="highlight"><pre><span></span><code>git<span class="w"> </span>tag<span class="w"> </span>cli-v0.1.6<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>cli-v0.1.6
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>tag<span class="w"> </span>cli-v0.1.7<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>cli-v0.1.7
 </code></pre></div>
 <p><code>.github/workflows/release-cli.yml</code> builds the wheel and sdist, smoke-tests
 the wheel, and attaches both to a GitHub release. It also publishes to PyPI
