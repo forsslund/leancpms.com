@@ -569,6 +569,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-drivers-cable-is-stuck-or-an-outlet-is-faulted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A driver's cable is stuck, or an outlet is faulted
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-key-for-an-integration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -936,6 +947,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-drivers-cable-is-stuck-or-an-outlet-is-faulted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A driver's cable is stuck, or an outlet is faulted
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-key-for-an-integration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -989,7 +1011,7 @@ experience, only a terminal for the command line.</p>
 <code>example.com</code>. Anyone who runs an instance, LeanCPMS Cloud's operator or
 someone hosting their own, finds the rest in
 <a href="../operators/">Operators and self-hosting</a>.</p>
-<p>This describes the code as it is (leancpms-cli 0.1.7).</p>
+<p>This describes the code as it is (leancpms-cli 0.1.8).</p>
 <p><strong>Contents</strong></p>
 <ol type="1">
 <li><a href="#1-people-organizations-and-roles">People, organizations and roles</a></li>
@@ -1031,13 +1053,15 @@ say. Each membership has a <strong>role</strong>:</p>
 </tr>
 <tr>
 <td><code>write</code></td>
-<td>the same: the portal only reads, whatever the role</td>
-<td>may also act: change the price list and sites, manage members and keys, stop sessions</td>
+<td>sees the same, and may restart a charge box and unlock an outlet</td>
+<td>may also act: change the price list and sites, manage members and keys, stop sessions, restart a charge box, unlock an outlet</td>
 </tr>
 </tbody>
 </table>
 <p>So the role does not change what you see; it decides whether you may
-change things with <code>cpms</code>.</p>
+change things: everything with <code>cpms</code>, and in the portal the two things
+done in a hurry, <a href="#a-drivers-cable-is-stuck-or-an-outlet-is-faulted">restarting a box and unlocking an
+outlet</a>.</p>
 <p>Each membership records who added it. Removing a person does <strong>not</strong>
 remove the members they added: when someone leaves, look at
 <code>cpms members list</code> and decide about the people they brought in.</p>
@@ -1054,7 +1078,9 @@ remove the members they added: when someone leaves, look at
 <p>A login lasts 90 days on that browser, or until you log out
 (top right) or your last membership is removed. The portal shows, for each
 organization: an overview with live state, sessions, receipts and the
-monthly settlements. It only reads. Its texts follow the browser's language
+monthly settlements. It reads, with one exception: a member whose role is
+<code>write</code> has two buttons on the overview, <strong>Restart</strong> on each charge box
+and <strong>Unlock</strong> on each outlet. Its texts follow the browser's language
 (Swedish or English).</p>
 <p>Because the code goes to your e-mail, <strong>your mailbox is your password</strong>:
 whoever can read your mail can log in as you.</p>
@@ -1238,10 +1264,33 @@ it.</p>
     memberships, which switches the account off, and adding you again. That
     also revokes your personal keys and every key issued with them, so
     decide first which integration keys must be issued anew. The portal
-    only reads, but it shows sessions and receipts, which hold drivers'
-    personal data.</p>
+    shows sessions and receipts, which hold drivers' personal data, and
+    with the <code>write</code> role it can restart a charge box and stop a charge.</p>
 </li>
 </ol>
+<h3 id="a-drivers-cable-is-stuck-or-an-outlet-is-faulted">A driver's cable is stuck, or an outlet is faulted<a class="headerlink" href="#a-drivers-cable-is-stuck-or-an-outlet-is-faulted" title="Permanent link">&para;</a></h3>
+<p>Both need the <code>write</code> role. In the portal, on the overview:</p>
+<ul>
+<li><strong>Unlock</strong>, on the outlet, is for a cable that is stuck. The page shows
+  the charge running on the outlet, if any, and says that it is stopped
+  first; then the box is told to open the lock. A charge stopped this way
+  ends and is paid for like any other.</li>
+<li><strong>Restart</strong>, on the charge box and on each of its outlets, restarts the
+  whole box, every outlet on it. If a charge is running on any of them the
+  page says which, and you tick a box to restart anyway. A hard restart is
+  a second box to tick, for when a plain one did not help. The box is away
+  for a few minutes; the overview shows when it is back.</li>
+</ul>
+<p>Each asks why, in a few words, and that is kept with who did it and when.
+The page then tells you what the box answered. A restart does not cure a
+cable that did not lock when the charge started: ask the driver to pull
+the plug and push it in again.</p>
+<p>On the command line (leancpms-cli 0.1.8 or newer):</p>
+<div class="highlight"><pre><span></span><code>cpms<span class="w"> </span>chargepoints<span class="w"> </span>unlock<span class="w"> </span>cp1<span class="w"> </span>cp1-2<span class="w"> </span>-m<span class="w"> </span><span class="s2">"the driver's cable is stuck"</span>
+cpms<span class="w"> </span>chargepoints<span class="w"> </span>restart<span class="w"> </span>cp1<span class="w"> </span>-m<span class="w"> </span><span class="s2">"cp1-2 is faulted"</span>
+</code></pre></div>
+<p><a href="../cli/">The command line</a> has the options and what each answer
+means.</p>
 <h3 id="a-key-for-an-integration">A key for an integration<a class="headerlink" href="#a-key-for-an-integration" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>cpms<span class="w"> </span>keys<span class="w"> </span>issue<span class="w"> </span>--name<span class="w"> </span>dashboard<span class="w"> </span>--scope<span class="w"> </span><span class="nb">read</span><span class="w">    </span><span class="c1"># prints the secret once</span>
 </code></pre></div>

@@ -910,7 +910,7 @@ cpms<span class="w"> </span>--help
 </code></pre></div>
 <ul>
 <li><strong>Upgrade:</strong> <code>uv tool upgrade leancpms-cli</code>. To pin a version:
-  <code>uv tool install leancpms-cli==0.1.7</code>.</li>
+  <code>uv tool install leancpms-cli==0.1.8</code>.</li>
 <li><strong>pipx</strong> works too, if Python 3.14 is already installed:
   <code>pipx install leancpms-cli</code>.</li>
 <li>Do not install it where the LeanCPMS server is installed: the server
@@ -959,6 +959,38 @@ running session is in, which will still grow. <code>phases</code> is how many ph
 carried charging current in the quarter (the most at once, at least 1 A,
 as the box measured it; empty when the box reported no currents in it). A session's quarters sum to
 exactly its <code>wh</code>. Energy only: there are no prices in it.</p>
+<p><strong>When a driver is in trouble at a station</strong></p>
+<div class="highlight"><pre><span></span><code>cpms<span class="w"> </span>chargepoints<span class="w"> </span>unlock<span class="w"> </span>cp1<span class="w"> </span>cp1-2<span class="w"> </span>-m<span class="w"> </span><span class="s2">"the driver's cable is stuck"</span><span class="w">   </span><span class="c1"># stop the charge, open the lock</span>
+cpms<span class="w"> </span>chargepoints<span class="w"> </span>restart<span class="w"> </span>cp1<span class="w"> </span>-m<span class="w"> </span><span class="s2">"cp1-2 is faulted"</span><span class="w">                   </span><span class="c1"># restart the box (soft)</span>
+cpms<span class="w"> </span>chargepoints<span class="w"> </span>restart<span class="w"> </span>cp1<span class="w"> </span>--hard<span class="w"> </span>-m<span class="w"> </span><span class="s2">"a soft restart did not help"</span>
+cpms<span class="w"> </span>events<span class="w"> </span>--chargepoint<span class="w"> </span>SIM-0001<span class="w"> </span>--since<span class="w"> </span><span class="m">1234</span><span class="w">                       </span><span class="c1"># what the box did afterwards</span>
+</code></pre></div>
+<p>The box is named by its key and the outlet by its key, the <code>CP</code> and
+<code>OUTLET</code> columns of <code>cpms</code>. Both commands need a <code>write</code> key, act at once
+and want a reason (<code>-m</code>), which is kept with who did it and when. They
+come with leancpms-cli 0.1.8. The portal has the same two
+as buttons on its overview.</p>
+<ul>
+<li><strong><code>unlock</code></strong> is for a cable that is stuck. It asks the box to stop the
+  charge on that outlet, if one is running, and then to open the lock. The
+  session ends when the box reports its stop, with its last meter value,
+  and is paid for like any other session. The box answers <code>Unlocked</code>;
+  <code>UnlockFailed</code>, when it tried and the lock did not open (try again, then
+  restart the box); or <code>NotSupported</code>, when the outlet has no lock the box
+  can open. Anything but <code>Unlocked</code> exits 1.</li>
+<li><strong><code>restart</code></strong> restarts the whole box, every outlet on it. A soft restart
+  asks the box to end its sessions first; <code>--hard</code> restarts it at once and
+  is for when a soft one did not help. If a session is running on any
+  outlet, the command names it and does nothing; <code>--interrupt</code> restarts
+  anyway. An interrupted session ends when the box reports its stop. If it
+  is still running when the box is back, close it:
+  <code>cpms session SIM-0001/42 close -m "…"</code>. A restart does not cure a cable
+  that did not lock: the driver pulls the plug and pushes it in again.</li>
+<li><strong>When the box says nothing.</strong> "is not connected": nothing was sent.
+  "did not answer in time": the box may still act on the command, and the
+  <code>cpms events</code> line the command prints shows what it did.</li>
+<li><code>--site</code> says which box when the same key is used at two sites.</li>
+</ul>
 <p><strong>Who is a member, and with which role</strong></p>
 <div class="highlight"><pre><span></span><code>cpms<span class="w"> </span>members<span class="w"> </span>list
 cpms<span class="w"> </span>members<span class="w"> </span>add<span class="w"> </span>ben@example.com<span class="w"> </span>--org<span class="w"> </span>acme<span class="w">                 </span><span class="c1"># read</span>
@@ -1088,14 +1120,17 @@ environment; unset it.</p>
 <li><code>cpms manifest apply</code> never prompts without a TTY. It prints the plan
   and exits 2 unless you pass <code>--yes</code>. Show the plan to a person first,
   then apply with <code>--yes -m "why"</code>.</li>
-<li><code>session … stop|close</code> acts at once, with no confirmation step.</li>
+<li><code>session … stop|close</code> and <code>chargepoints restart|unlock</code> act at once,
+  with no confirmation step. <code>restart</code> refuses (exit 1) while a session is
+  running on the box unless you pass <code>--interrupt</code>; with <code>--json</code> the
+  refusal lists the sessions.</li>
 <li>Pass the key in the environment or the config file, never on the
   command line or in a transcript.</li>
 </ul>
 <h2 id="releasing-maintainers">Releasing (maintainers)<a class="headerlink" href="#releasing-maintainers" title="Permanent link">&para;</a></h2>
 <p>Raise <code>version</code> in both <code>cli/pyproject.toml</code> and the root <code>pyproject.toml</code>
 (a test keeps them equal), then tag and push:</p>
-<div class="highlight"><pre><span></span><code>git<span class="w"> </span>tag<span class="w"> </span>cli-v0.1.7<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>cli-v0.1.7
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>tag<span class="w"> </span>cli-v0.1.8<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>cli-v0.1.8
 </code></pre></div>
 <p><code>.github/workflows/release-cli.yml</code> builds the wheel and sdist, smoke-tests
 the wheel, and attaches both to a GitHub release. It also publishes to PyPI

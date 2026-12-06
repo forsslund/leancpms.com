@@ -1131,6 +1131,12 @@ operator, and the organization the person is a member of now. Others see
 <td>every organization</td>
 </tr>
 <tr>
+<td>Restart a charge point, unlock an outlet</td>
+<td>no</td>
+<td>own organization</td>
+<td>every organization</td>
+</tr>
+<tr>
 <td>OCPI connections</td>
 <td>look</td>
 <td>own organization</td>
@@ -1226,6 +1232,18 @@ manifest, approving a <code>cpms login</code>) writes a row to the actions journ
 who, when, what, and the result. It never stores a secret or an e-mail
 address; it stores the key's prefix. That is what answers "who did this,
 and when" afterwards.</p>
+<p>A restart of a charge point and an unlock of an outlet (<code>restart_charge_point</code>,
+<code>unlock_outlet</code>) are rows there too, whether they came from the portal
+(<code>portal:&lt;user id&gt;</code>), the command line or the API (<code>key:&lt;prefix&gt;:&lt;name&gt;</code>).
+The row holds the reason given, each outlet's status and fault when the
+command was sent, the sessions that were running, what the box answered,
+and <code>events_since</code>: the box's events after that point in the gateway's log
+are what it did afterwards (<code>cpms events --chargepoint &lt;ocpp id&gt; --since
+&lt;events_since&gt;</code>: the <code>command</code> event with the caller, then for a restart
+<code>disconnected</code>, <code>connected</code>, <code>boot</code> and the outlets' <code>status_change</code>).
+In the portal the same two are open to a member whose role is <code>write</code>, in
+that organization or as the operator; a <code>read</code> member sees the pages and
+not the forms.</p>
 <hr />
 <p><em>In the code:</em> people and roles <code>cpms/portal/models.py</code>,
 <code>cpms/portal/access.py</code>; the login for members and drivers <code>cpms/identity.py</code>; the admin <code>cpms/portal/admin_site.py</code>; member
