@@ -918,7 +918,7 @@ minute on a phone.</p>
 </tr>
 <tr>
 <td>provider's page</td>
-<td>Stripe Checkout (or <code>/pay/fake/&lt;ref&gt;</code> in development) reserves the amount.</td>
+<td>Stripe Checkout (or <code>/pay/fake/&lt;ref&gt;</code> in development) reserves the amount. A logged-in driver may save her card there, and finds it there the next time ("A saved card" below).</td>
 </tr>
 <tr>
 <td><code>/s/&lt;token&gt;</code></td>
@@ -1191,6 +1191,43 @@ of asking for one, the receipt goes there, and the charge is linked to her
 customer (<code>DropIn.customer</code>). The price is the drop-in plan's: pricing
 through the customer comes with agreements and subscriptions. On another
 organization's outlet she is a drop-in driver like anyone.</p>
+<p><strong>A saved card</strong> (2026-12-15). A logged-in driver who pays per charge need
+not enter her card every time. The payment page is still the provider's,
+and the card is saved there, never here:</p>
+<ul>
+<li>At her first paid start while logged in she gets a customer at the
+  provider (Stripe: a Customer on the organization's connected account,
+  <code>ProviderCustomer</code>, the row a subscription signup makes and uses). The
+  checkout names that customer.</li>
+<li>Stripe Checkout then shows a box to save the card. Ticking it is her
+  consent, given on Stripe's page in Stripe's words. The next time, the page
+  shows that card and she presses the button; she can also remove the card
+  there. The outlet page says in one line that the card can be saved.</li>
+<li>Everything else is the drop-in it was: the price and the reservation are
+  accepted on the outlet page, the amount is reserved, the energy is
+  captured, the receipt is mailed. The bank may still ask her to approve the
+  payment (3-D Secure), as for any card payment made by the cardholder.</li>
+<li>cpms stores the provider's reference to her customer and nothing about a
+  card. No payment is ever made on a saved card without her on the payment
+  page.</li>
+<li>If the provider will not give us a customer at that moment, or refuses
+  the checkout with her customer (one deleted at the provider, say), the
+  charge goes on and the page asks for a card as it does for anyone.</li>
+<li>Only a card saved by that box is shown. The card of a subscription is
+  saved for the subscription and is not offered for a drop-in (Stripe keeps
+  the two apart: <code>allow_redisplay</code> <code>always</code> and <code>limited</code>).</li>
+<li>A driver who is not logged in gets no customer and no box, whatever
+  address she types.</li>
+</ul>
+<p>Tried in Stripe's sandbox 2026-12-15, on a sandbox connected account:
+Stripe accepts the checkout with a reservation (<code>capture_method=manual</code>)
+and the customer; a reservation that saves the card waits in
+<code>requires_capture</code> with the card already the customer's; the card stays
+saved after a capture of less than the reservation and after a cancelled
+reservation (0 kWh). <strong>Not seen: the page itself</strong>, that is the box, the
+saved card shown the next time, and whether the security code is asked
+for again. <code>dev/stripe_saved_card_proof.py</code> opens such a checkout for a
+person to try with Stripe's test card.</p>
 <p><strong>How allauth is fitted in</strong> (<code>cpms/identity.py</code>; allauth is used as it
 ships, nothing in it is patched):</p>
 <ul>
@@ -1220,7 +1257,11 @@ ships, nothing in it is patched):</p>
   it must not name the login pages (the account link is under <code>driver:</code>,
   which both have).</li>
 </ul>
-<p><strong>Not built</strong> (hooks left): the driver API's login and driver token (the
+<p><strong>Not built</strong> (hooks left): a start on the saved card with no payment page
+at all (the card is saved at the provider, so the hook is there; the bank's
+approval is what makes it more than a button); showing or removing the
+saved card on her pages (she removes it on the payment page); the driver
+API's login and driver token (the
 served pages use the session cookie); passwords, Google or another
 provider, passkeys (allauth carries them; they are settings and
 templates); RFID tags, agreements and subscriptions, and so the <code>account</code>
